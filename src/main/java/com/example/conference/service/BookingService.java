@@ -1,5 +1,7 @@
 package com.example.conference.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import com.example.conference.dto.BookingContext;
@@ -16,9 +18,10 @@ import java.time.*;
 import java.util.*;
 import org.springframework.transaction.annotation.Transactional;
 
-
 @Service
 public class BookingService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
     private final ConferenceRoomRepository roomRepo;
     private final BookingRepository bookingRepo;
@@ -41,24 +44,32 @@ public class BookingService {
     @Transactional
     public Booking book(BookingRequest request) {
 
-        TimeSlot rawSlot = new TimeSlot(request.getStart(), request.getEnd());
+        log.info("Booking request received: start={}, end={}, people={}",
+                request.getStart(), request.getEnd(), request.getPeople());
 
+        TimeSlot rawSlot = new TimeSlot(request.getStart(), request.getEnd());
         LocalDate today = LocalDate.now(clock);
+
         BookingContext context = new BookingContext(today, rawSlot, request.getPeople());
+
+        log.debug("Validating booking context: {}", context);
         validator.validate(context);
 
-        TimeSlot slot = timeSlotUtil.normalize(
-                request.getStart(), request.getEnd());
+        TimeSlot slot = timeSlotUtil.normalize(request.getStart(), request.getEnd());
+        log.debug("Normalized time slot: start={}, end={}", slot.getStart(), slot.getEnd());
 
         List<ConferenceRoom> rooms = roomRepo.findAllByOrderByCapacityAsc();
+        log.debug("Found {} rooms to check for availability", rooms.size());
 
         for (ConferenceRoom room : rooms) {
 
-            if (room.getCapacity() < request.getPeople()) continue;
+            if (room.getCapacity() < request.getPeople()) {
+                log.debug("Skipping room '{}' due to insufficient capacity: {}", room.getName(), room.getCapacity());
+                continue;
+            }
 
-            boolean conflict = !bookingRepo.conflicts(
-                    room.getId(), today,
-                    slot.getStart(), slot.getEnd()).isEmpty();
+            boolean conflict = !bookingRepo.conflicts(room.getId(), today, slot.getStart(), slot.getEnd()).isEmpty();
+            log.debug("Checking room '{}' for conflicts: {}", room.getName(), conflict);
 
             if (!conflict) {
                 Booking b = new Booking();
@@ -69,16 +80,20 @@ public class BookingService {
                 b.setNumberOfPeople(request.getPeople());
 
                 try {
-                    return bookingRepo.save(b);
+                    Booking saved = bookingRepo.save(b);
+                    log.info("Booking successful: room='{}', date={}, start={}, end={}",
+                            room.getName(), today, slot.getStart(), slot.getEnd());
+                    return saved;
                 } catch (DataIntegrityViolationException ex) {
+                    log.warn("Concurrent booking conflict detected for room '{}' at {}-{}",
+                            room.getName(), slot.getStart(), slot.getEnd(), ex);
                     throw new BadRequestException("Slot just got booked, please try again");
                 }
             }
         }
 
+        log.error("No available rooms for {} people on {} between {}-{}",
+                request.getPeople(), today, slot.getStart(), slot.getEnd());
         throw new BadRequestException("No room available");
     }
-
-
 }
-
