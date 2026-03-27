@@ -1,0 +1,13 @@
+# Ignore Maven build output
+/target/
+
+# IntelliJ IDEA files
+/.idea/
+/*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
