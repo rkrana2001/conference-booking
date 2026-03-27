@@ -3,6 +3,7 @@ package com.example.conference.rules;
 import java.time.LocalTime;
 import java.util.List;
 import org.springframework.stereotype.Component;
+import com.example.conference.dto.BookingContext;
 import com.example.conference.exception.BadRequestException;
 import com.example.conference.model.TimeSlot;
 
@@ -16,10 +17,10 @@ public class MaintenanceRule implements BookingRule {
     );
 
     @Override
-    public void validate(TimeSlot slot, int people) {
+    public void validate(BookingContext bookingContext) {
         for (TimeSlot m : MAINTENANCE) {
-            if (slot.getStart().isBefore(m.getEnd()) &&
-                    slot.getEnd().isAfter(m.getStart())) {
+            if (bookingContext.slot().getStart().isBefore(m.getEnd()) &&
+                    bookingContext.slot().getEnd().isAfter(m.getStart())) {
                 throw new BadRequestException("Maintenance clash");
             }
         }

@@ -1,3 +1,4 @@
+com/example/conference/dto/BookingFailureResponse.class
 com/example/conference/rules/BookingRule.class
 com/example/conference/exception/GlobalExceptionHandler.class
 com/example/conference/service/impl/ConferenceRoomAvailableServiceImpl.class
@@ -5,7 +6,9 @@ com/example/conference/rules/CapacityRule.class
 com/example/conference/dto/Suggestion.class
 com/example/conference/rules/FifteenMinuteIntervalRule.class
 com/example/conference/controller/BookingController.class
+com/example/conference/rules/CurrentDateRule.class
 com/example/conference/repository/BookingRepository.class
+com/example/conference/service/SuggestSlotsService.class
 com/example/conference/service/ConferenceRoomAvailableService.class
 com/example/conference/repository/ConferenceRoomRepository.class
 com/example/conference/rules/TimeOrderRule.class
@@ -15,6 +18,10 @@ com/example/conference/rules/BookingValidator.class
 com/example/conference/model/TimeSlot.class
 com/example/conference/exception/BadRequestException.class
 com/example/conference/entity/Booking.class
+com/example/conference/rules/MaxCapacityRule.class
+com/example/conference/config/ConferenceProperties.class
+com/example/conference/service/impl/SuggestSlotsServiceImpl.class
+com/example/conference/dto/BookingContext.class
 com/example/conference/service/BookingService.class
 com/example/conference/utility/TimeSlotUtil.class
 com/example/conference/config/DataLoader.class

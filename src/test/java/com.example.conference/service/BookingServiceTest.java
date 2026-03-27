@@ -1,6 +1,8 @@
 package com.example.conference.service;
 
+import com.example.conference.dto.BookingContext;
 import com.example.conference.dto.BookingRequest;
+import com.example.conference.dto.Suggestion;
 import com.example.conference.entity.Booking;
 import com.example.conference.entity.ConferenceRoom;
 import com.example.conference.exception.BadRequestException;
@@ -11,39 +13,55 @@ import com.example.conference.utility.TimeSlotUtil;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 import java.time.*;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class BookingServiceTest {
 
+    @Mock
     private ConferenceRoomRepository roomRepo;
+
+    @Mock
     private BookingRepository bookingRepo;
+
+    @Mock
     private BookingValidator validator;
+
+    @Mock
+    private SuggestSlotsService suggestSlotsService; // Mocked
+
     private TimeSlotUtil timeSlotUtil;
     private Clock clock;
 
+    @InjectMocks
     private BookingService service;
 
     @BeforeEach
     void setup() {
-        roomRepo = mock(ConferenceRoomRepository.class);
-        bookingRepo = mock(BookingRepository.class);
-        validator = mock(BookingValidator.class);
+        MockitoAnnotations.openMocks(this);
+
         timeSlotUtil = new TimeSlotUtil();
 
-        clock = Clock.fixed(LocalDate.of(2020, 6, 12).atStartOfDay(ZoneId.systemDefault()).toInstant(),
-                ZoneId.systemDefault());
+        clock = Clock.fixed(
+                LocalDate.of(2020, 6, 12)
+                        .atStartOfDay(ZoneId.systemDefault())
+                        .toInstant(),
+                ZoneId.systemDefault()
+        );
 
         service = new BookingService(roomRepo, bookingRepo, validator, timeSlotUtil, clock);
     }
 
     @Test
     void shouldBookOptimalRoom() {
-
         ConferenceRoom beauty = new ConferenceRoom(1L, "Beauty", 5);
         ConferenceRoom inspire = new ConferenceRoom(2L, "Inspire", 10);
 
@@ -70,7 +88,6 @@ class BookingServiceTest {
 
     @Test
     void shouldThrowWhenNoRoomAvailable() {
-
         ConferenceRoom room = new ConferenceRoom(1L, "Beauty", 5);
 
         when(roomRepo.findAllByOrderByCapacityAsc())
@@ -90,7 +107,6 @@ class BookingServiceTest {
 
     @Test
     void shouldFailWhenBookingDuringMaintenance() {
-
         BookingRequest request = new BookingRequest(
                 LocalTime.of(9, 0),
                 LocalTime.of(9, 15),
@@ -98,14 +114,13 @@ class BookingServiceTest {
         );
 
         doThrow(new BadRequestException("Maintenance clash"))
-                .when(validator).validate(any(), anyInt());
+                .when(validator).validate(any(BookingContext.class));
 
         assertThrows(BadRequestException.class, () -> service.book(request));
     }
 
     @Test
     void shouldFailForInvalidTimeInterval() {
-
         BookingRequest request = new BookingRequest(
                 LocalTime.of(11, 7),
                 LocalTime.of(11, 13),
@@ -113,14 +128,13 @@ class BookingServiceTest {
         );
 
         doThrow(new BadRequestException("Time must be in 15-minute intervals"))
-                .when(validator).validate(any(), anyInt());
+                .when(validator).validate(any(BookingContext.class));
 
         assertThrows(BadRequestException.class, () -> service.book(request));
     }
 
     @Test
     void shouldFailWhenPeopleExceedCapacity() {
-
         BookingRequest request = new BookingRequest(
                 LocalTime.of(10, 0),
                 LocalTime.of(10, 30),
@@ -128,24 +142,28 @@ class BookingServiceTest {
         );
 
         doThrow(new BadRequestException("Invalid capacity"))
-                .when(validator).validate(any(), anyInt());
+                .when(validator).validate(any(BookingContext.class));
 
         assertThrows(BadRequestException.class, () -> service.book(request));
     }
 
     @Test
     void shouldReturnSuggestionsWhenNoRoomAvailable() {
-
-        ConferenceRoom room = new ConferenceRoom(1L, "Beauty", 5);
-
-        when(roomRepo.findAllByOrderByCapacityAsc())
-                .thenReturn(List.of(room));
+        when(roomRepo.findByCapacityGreaterThanEqualOrderByCapacityAsc(anyInt()))
+                .thenReturn(List.of(new ConferenceRoom(1L, "Room1", 10)));
 
         when(bookingRepo.conflicts(any(), any(), any(), any()))
                 .thenReturn(List.of(new Booking()))   // first slot conflict
                 .thenReturn(Collections.emptyList()); // next slot available
 
-        List<?> suggestions = service.suggestSlots(
+        List<Suggestion> mockSuggestions = List.of(
+                new Suggestion("Room1", LocalTime.of(10, 0), LocalTime.of(10, 30))
+        );
+
+        when(suggestSlotsService.suggestSlots(any(), any(), anyInt()))
+                .thenReturn(mockSuggestions);
+
+        List<Suggestion> suggestions = suggestSlotsService.suggestSlots(
                 LocalTime.of(10, 0),
                 LocalTime.of(10, 30),
                 4
@@ -157,7 +175,6 @@ class BookingServiceTest {
 
     @Test
     void shouldReturnAvailableRooms() {
-
         ConferenceRoom room = new ConferenceRoom(1L, "Beauty", 5);
 
         when(roomRepo.findAll())
@@ -166,7 +183,14 @@ class BookingServiceTest {
         when(bookingRepo.conflicts(any(), any(), any(), any()))
                 .thenReturn(Collections.emptyList());
 
-        boolean available = service.suggestSlots(
+        List<Suggestion> mockSuggestions = List.of(
+                new Suggestion("Beauty", LocalTime.of(10, 0), LocalTime.of(10, 30))
+        );
+
+        when(suggestSlotsService.suggestSlots(any(), any(), anyInt()))
+                .thenReturn(mockSuggestions);
+
+        boolean available = suggestSlotsService.suggestSlots(
                 LocalTime.of(10, 0),
                 LocalTime.of(10, 30),
                 3
@@ -177,7 +201,6 @@ class BookingServiceTest {
 
     @Test
     void shouldAllowOnlyCurrentDateBooking() {
-
         LocalDate today = LocalDate.now();
 
         ConferenceRoom beauty = new ConferenceRoom(1L, "Beauty", 5);

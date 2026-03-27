@@ -12,6 +12,9 @@ public class ConferenceRoom {
  private String name;
  private int capacity;
 
+ @Version
+ private Long version;
+
 
  public ConferenceRoom(Long id, String name, int capacity) {
   this.id = id;

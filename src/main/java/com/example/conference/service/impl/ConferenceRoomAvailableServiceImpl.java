@@ -1,47 +1,49 @@
 package com.example.conference.service.impl;
 
-import com.example.conference.entity.Booking;
 import com.example.conference.entity.ConferenceRoom;
+import com.example.conference.model.TimeSlot;
 import com.example.conference.repository.BookingRepository;
 import com.example.conference.repository.ConferenceRoomRepository;
+import com.example.conference.rules.BookingValidator;
+import com.example.conference.dto.BookingContext;
 import com.example.conference.service.ConferenceRoomAvailableService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.List;
-import java.util.stream.Collectors;
+
 
 @Service
 public class ConferenceRoomAvailableServiceImpl implements ConferenceRoomAvailableService {
 
-    private ConferenceRoomRepository roomRepo;
-    private BookingRepository bookingRepo;
+    private final ConferenceRoomRepository roomRepo;
+    private final BookingRepository bookingRepo;
+    private final Clock clock;
+    private final BookingValidator validator;
 
-    public void ConferenceRoomServiceImpl(ConferenceRoomRepository roomRepo, BookingRepository bookingRepo) {
+    public ConferenceRoomAvailableServiceImpl(ConferenceRoomRepository roomRepo,
+            BookingRepository bookingRepo,
+            Clock clock,
+            BookingValidator validator) {
         this.roomRepo = roomRepo;
         this.bookingRepo = bookingRepo;
+        this.clock = clock;
+        this.validator = validator;
     }
-
-    public ConferenceRoomAvailableServiceImpl(ConferenceRoomRepository roomRepo, BookingRepository bookingRepo) {
-        this.roomRepo = roomRepo;
-        this.bookingRepo = bookingRepo;
-    }
-
 
     @Override
-    public List<ConferenceRoom> available(LocalTime start, LocalTime end) {
-        LocalDate today = LocalDate.now(); // or pass as a parameter if needed
+    public Page<ConferenceRoom> available(LocalTime start, LocalTime end, int people, Pageable pageable) {
 
-        List<ConferenceRoom> allRooms = roomRepo.findAll();
+        TimeSlot slot = new TimeSlot(start, end);
+        LocalDate today = LocalDate.now(clock);
 
-        return allRooms.stream()
-                .filter(room -> isRoomAvailable(room.getId(), today, start, end))
-                .collect(Collectors.toList());
+        BookingContext context = new BookingContext(today, slot, people);
+
+        validator.validate(context);
+
+        return roomRepo.findAvailableRooms(
+                people, today, start, end, pageable);
     }
-
-    private boolean isRoomAvailable(Long roomId, LocalDate date, LocalTime start, LocalTime end) {
-        List<Booking> conflictingBookings = bookingRepo.conflicts(roomId, date, start, end);
-        return conflictingBookings.isEmpty();
-    }
-
 }

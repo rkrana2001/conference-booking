@@ -45,6 +45,79 @@ src/test/java
 └── service           # Unit tests
 ```
 
+## Booking Flow 
+
+```
+                ┌─────────────────────────────┐
+                │   User submits booking       │
+                │   start, end, people        │
+                └─────────────┬──────────────┘
+                              │
+                              ▼
+                ┌─────────────────────────────┐
+                │  Normalize start/end time    │
+                │  (round to 15-min interval) │
+                └─────────────┬──────────────┘
+                              │
+                              ▼
+                ┌─────────────────────────────┐
+                │  Create BookingContext       │
+                └─────────────┬──────────────┘
+                              │
+                              ▼
+                ┌─────────────────────────────┐
+                │  Validate Rules via Validator│
+                └─────────────┬──────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        ▼                     ▼                     ▼
+  CurrentDateRule         TimeOrderRule       FifteenMinuteIntervalRule
+        │                     │                     │
+       ❌Fail                ❌Fail                ❌Fail
+  "Booking only for       "End time must      "Time must be in
+    today"                  be after start"    15-minute intervals"
+        │                     │                     │
+        └───────────────┬───────────────┬────────────┘
+                        ▼
+                 CapacityRule
+                        │
+                       ❌Fail
+          "Minimum 2 people required"
+                        │
+                        ▼
+                 MaxCapacityRule
+                        │
+                       ❌Fail
+          "Max allowed capacity is X"
+                        │
+                        ▼
+                 MaintenanceRule
+                        │
+                       ❌Fail
+             "Maintenance clash"
+                        │
+                        ▼
+              All validations passed
+                        │
+                        ▼
+            ┌───────────────────────────┐
+            │ Find optimal available    │
+            │ room by capacity & check  │
+            │ conflicts                 │
+            └─────────────┬─────────────┘
+                          │
+         ┌────────────────┴────────────────┐
+         ▼                                 ▼
+   Room available?                       No room
+         │                               available
+         ▼                                 │
+   Save booking                        Suggest slots
+   via BookingRepository                 via SuggestSlotsService
+         │                                 │
+         ▼                                 ▼
+   Return Booking details           Return BookingFailureResponse
+```
+
 ---
 
 ## Prerequisites

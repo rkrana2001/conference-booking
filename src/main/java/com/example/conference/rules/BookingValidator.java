@@ -2,6 +2,7 @@ package com.example.conference.rules;
 
 import java.util.List;
 import org.springframework.stereotype.Component;
+import com.example.conference.dto.BookingContext;
 import com.example.conference.model.TimeSlot;
 
 @Component
@@ -13,9 +14,9 @@ public class BookingValidator {
         this.rules = rules;
     }
 
-    public void validate(TimeSlot slot, int people) {
+    public void validate(BookingContext bookingContext) {
         for (BookingRule rule : rules) {
-            rule.validate(slot, people);
+            rule.validate(bookingContext);
         }
     }
 }

@@ -1,8 +1,9 @@
 package com.example.conference.service;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import com.example.conference.dto.BookingContext;
 import com.example.conference.dto.BookingRequest;
-import com.example.conference.dto.Suggestion;
 import com.example.conference.exception.BadRequestException;
 import com.example.conference.model.TimeSlot;
 import com.example.conference.repository.BookingRepository;
@@ -42,12 +43,12 @@ public class BookingService {
 
         TimeSlot rawSlot = new TimeSlot(request.getStart(), request.getEnd());
 
-        validator.validate(rawSlot, request.getPeople());
+        LocalDate today = LocalDate.now(clock);
+        BookingContext context = new BookingContext(today, rawSlot, request.getPeople());
+        validator.validate(context);
 
         TimeSlot slot = timeSlotUtil.normalize(
                 request.getStart(), request.getEnd());
-
-        LocalDate today = LocalDate.now(clock);
 
         List<ConferenceRoom> rooms = roomRepo.findAllByOrderByCapacityAsc();
 
@@ -67,72 +68,17 @@ public class BookingService {
                 b.setEndTime(slot.getEnd());
                 b.setNumberOfPeople(request.getPeople());
 
-                return bookingRepo.save(b);
+                try {
+                    return bookingRepo.save(b);
+                } catch (DataIntegrityViolationException ex) {
+                    throw new BadRequestException("Slot just got booked, please try again");
+                }
             }
         }
 
         throw new BadRequestException("No room available");
     }
 
-    @Transactional(readOnly = true)
-    public List<Suggestion> suggestSlots(LocalTime start, LocalTime end, int people) {
 
-        TimeSlot requested = timeSlotUtil.normalize(start, end);
-
-        validator.validate(requested, people);
-
-        LocalDate today = LocalDate.now(clock);
-
-        List<Suggestion> suggestions = new ArrayList<>();
-
-        List<ConferenceRoom> rooms = roomRepo.findAllByOrderByCapacityAsc();
-
-        long duration = Duration.between(requested.getStart(), requested.getEnd()).toMinutes();
-
-        for (ConferenceRoom room : rooms) {
-
-            if (room.getCapacity() < people) continue;
-
-            LocalTime tempStart = requested.getStart();
-            LocalTime endOfDay = LocalTime.of(23, 59);
-
-            while (!tempStart.plusMinutes(duration).isAfter(endOfDay)) {
-
-                LocalTime tempEnd = tempStart.plusMinutes(duration);
-                TimeSlot candidate = new TimeSlot(tempStart, tempEnd);
-
-                if (!isValidSlot(candidate, people)) {
-                    tempStart = tempStart.plusMinutes(15);
-                    continue;
-                }
-
-                boolean available = bookingRepo.conflicts(
-                        room.getId(), today,
-                        tempStart, tempEnd).isEmpty();
-
-                if (available) {
-                    suggestions.add(new Suggestion(
-                            room.getName(),
-                            tempStart,
-                            tempEnd
-                    ));
-                    break; // stop after finding first slot for this room
-                }
-
-                tempStart = tempStart.plusMinutes(15);
-            }
-        }
-
-        return suggestions;
-    }
-
-    private boolean isValidSlot(TimeSlot slot, int people) {
-        try {
-            validator.validate(slot, people);
-            return true;
-        } catch (Exception ex) {
-            return false;
-        }
-    }
 }
 

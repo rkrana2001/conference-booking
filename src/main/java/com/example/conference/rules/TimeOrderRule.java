@@ -1,6 +1,7 @@
 package com.example.conference.rules;
 
 import org.springframework.stereotype.Component;
+import com.example.conference.dto.BookingContext;
 import com.example.conference.exception.BadRequestException;
 import com.example.conference.model.TimeSlot;
 
@@ -8,8 +9,8 @@ import com.example.conference.model.TimeSlot;
 public class TimeOrderRule implements BookingRule {
 
     @Override
-    public void validate(TimeSlot slot, int people) {
-        if (!slot.getEnd().isAfter(slot.getStart())) {
+    public void validate(BookingContext bookingContext) {
+        if (!bookingContext.slot().getEnd().isAfter(bookingContext.slot().getStart())) {
             throw new BadRequestException("End time must be after start time");
         }
     }
